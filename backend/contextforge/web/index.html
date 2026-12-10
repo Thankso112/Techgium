@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ContextForge – Integrated Memory Governance (Parts A+B+C)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7fb;--sf:#fff;--tx:#1b2133;--mu:#5a6275;--bd:#dde1ee;--ac:#2456a6;--ok:#1a7f4b;--wn:#b3541e;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151f;--sf:#1b2030;--tx:#e8ebf5;--mu:#98a0b8;--bd:#2b3248;--ac:#7aa7f0;--ok:#4cc38a;--wn:#f0a066;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151f;--sf:#1b2030;--tx:#e8ebf5;--mu:#98a0b8;--bd:#2b3248;--ac:#7aa7f0;--ok:#4cc38a;--wn:#f0a066;--bad:#ff8a80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;max-width:1160px;margin:auto}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 8px}.sub{color:var(--mu);margin:2px 0 10px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:4px 9px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+input{flex:1;min-width:140px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{border-bottom:1px solid var(--bd);padding:4px 6px;text-align:left;vertical-align:top}
+.t{padding:1px 7px;border-radius:9px;font-size:11px;border:1px solid currentColor;display:inline-block}
+.keep,.KEEP{color:var(--ok)}.summary,.SUMMARIZE{color:var(--ac)}.archive,.ARCHIVE{color:var(--mu)}.quarantined{color:var(--wn)}.tombstoned{color:var(--bad)}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px;margin:6px 0;max-height:210px;overflow:auto;font-size:12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:780px){.g{grid-template-columns:1fr}}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mu{color:var(--mu)}.wn{color:var(--wn)}
+#log{max-height:170px;overflow:auto;font-size:12px}
+svg text{fill:var(--mu);font-size:9px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.cfb{border:1px solid var(--wn);border-radius:8px;padding:8px;margin:6px 0}
+.conn{border:1px solid var(--ac);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--sf)}
+fieldset{border:1px solid var(--bd);border-radius:6px;margin:6px 0}
+.chip{font-size:11px;padding:1px 7px;border-radius:9px;margin:2px}
+.hl{background:rgba(255,190,0,.28)}.sel{outline:2px solid var(--ok);border-radius:6px}.cfb .g div{padding:4px;border-radius:6px}
+button[aria-pressed=true]{border-color:var(--ok);font-weight:600}
+</style></head><body>
+<h1>ContextForge</h1>
+<div class="sub">Integrated Versioned Context Memory Service (Parts A DAG + Part B Intelligence/Retrieval + Part C RBAC/Privacy/Evaluation/Proxy) with Offline Browser Simulation fallback.</div>
+
+<div class="conn" role="region" aria-label="Backend Connection">
+  <div class="row">
+    <span id="modeBadge" class="t keep">Checking backend…</span>
+    <span id="wsBadge" class="t archive">WS: disconnected</span>
+    <label>Session: <input id="sidInput" placeholder="session id" style="max-width:170px;flex:none"></label>
+    <label>Branch: <select id="branchSel" onchange="switchBranchUI()" aria-label="Active branch"><option value="main">main</option></select></label>
+    <label>Role: <select id="roleSel" onchange="switchRoleToken()" aria-label="RBAC Role"><option value="admin">admin</option><option value="editor">editor</option><option value="viewer">viewer</option></select></label>
+    <label>Token: <input id="tokInput" type="password" placeholder="Bearer token" style="max-width:170px;flex:none"></label>
+    <button class="p" onclick="connectLive()">Connect Live</button>
+    <button onclick="toggleOffline()">Use Offline Simulation</button>
+  </div>
+  <div id="connMsg" class="mu" style="font-size:12px">Initializing…</div>
+</div>
+
+<div id="scopeBanner" class="cfb" role="note"><b>Scope:</b> When connected to Live Backend, all operations use SQLAlchemy DAG + AES-256-GCM crypto-shredding + Part B valuation/NLI/retrieval + Part C RBAC/Privacy. When in Offline Simulation mode, in-browser modelled values are used.</div>
+
+<div role="tablist" class="row">
+  <button role="tab" id="tb1" aria-selected="true" onclick="tab(1)">Demo &amp; Live Console</button>
+  <button role="tab" id="tb2" aria-selected="false" onclick="tab(2)">Pillar map (PS 52)</button>
+</div>
+
+<div id="t1">
+<div class="card">
+  <h2>① Evaluation: baselines vs ContextForge</h2>
+  <div class="sc" id="ev">Loading evaluation…</div>
+  <div id="dp" class="mu" style="font-size:12px;margin-top:6px"></div>
+  <div class="row">
+    <button class="p" onclick="rerun()">Re-run evaluation</button>
+    <span id="evStatus" class="mu" style="font-size:12px"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>② Versioned context chain / Commit DAG (click a commit)</h2>
+  <div class="sc" id="dag">Loading commit chain…</div>
+  <div id="sel" class="row" aria-live="polite"></div>
+  <div class="row">
+    <input id="bn" placeholder="new branch name">
+    <button onclick="mkBranch()">Branch from selected/head</button>
+    <select id="ms" aria-label="Branch to merge"></select>
+    <button onclick="doMerge()">Merge into current</button>
+  </div>
+  <div id="cf" role="status"></div>
+</div>
+
+<div class="g">
+<div class="card">
+  <h2>③ Inspect · trim · expand · quarantine memory</h2>
+  <div class="row">
+    <select id="fl" onchange="rm()">
+      <option value="live">Live context (KEEP + SUMMARIZE)</option>
+      <option value="keep">KEEP only</option>
+      <option value="summary">SUMMARIZE only</option>
+      <option value="archive">ARCHIVE (recoverable)</option>
+      <option value="quarantined">QUARANTINED (external/tool)</option>
+      <option value="tombstoned">TOMBSTONED (purged)</option>
+    </select>
+    <label>Decay N: <input id="dn" type="number" min="1" value="2" style="width:50px;min-width:0;flex:none"></label>
+    <span id="st" class="mu">Loading memory…</span>
+  </div>
+  <div class="row">
+    <input id="ad" placeholder="Add memory turn (e.g. Budget is $4000, reply in English)">
+    <select id="trustSel" aria-label="Trust level" style="flex:none">
+      <option value="user">trust: user</option>
+      <option value="tool">trust: tool (quarantined)</option>
+      <option value="external">trust: external (quarantined)</option>
+    </select>
+    <button class="p" onclick="addMem()">Add</button>
+  </div>
+  <div class="sc" style="max-height:340px;overflow:auto"><table id="mt"></table></div>
+</div>
+
+<div class="card">
+  <h2>④ Context reconstruction + OpenAI proxy + Provenance</h2>
+  <div class="row" id="pq"></div>
+  <div class="row">
+    <label>Token budget <input type="range" id="bg" min="50" max="1500" step="10" value="500" style="min-width:140px;flex:none" oninput="runQ()"> <b id="bv">500</b></label>
+  </div>
+  <div class="row">
+    <input id="q" placeholder="Ask anything about the project">
+    <button class="p" onclick="runQ()">Rebuild context</button>
+    <button onclick="testOpenAIProxy()">Test /v1/chat/completions</button>
+  </div>
+  <div id="qo" aria-live="polite" class="mu">Loading… then ask a question to rebuild context.</div>
+  <div id="provOut" class="mu" style="font-size:12px;margin-top:6px"></div>
+</div>
+</div>
+
+<div class="card">
+  <h2>⑤ Drift recovery &amp; Contradiction hold (facet + NLI check)</h2>
+  <div class="mu">1) Inject drift. 2) Rebuild context to see conflict hold / drift. 3) Select an earlier commit in ② and roll back (creates a NEW commit; history preserved).</div>
+  <div class="row">
+    <button onclick="drift()">Inject drift</button>
+    <button class="p" onclick="rollback()">Roll back to selected commit</button>
+  </div>
+  <div id="ds" role="status" class="mu"></div>
+  <h3 style="font-size:13px;margin:10px 0 4px">Contradiction hold (deterministic facets + DeBERTa-v3 NLI)</h3>
+  <div class="row">
+    <button onclick="anchor()">Set anchor: budget Rs.50,000</button>
+    <button onclick="propose()">Propose update: budget Rs.1,00,000</button>
+  </div>
+  <div id="pn" role="status"></div>
+</div>
+
+<div class="card">
+  <h2>⑥ Append-only Audit Log (every mutation, rationale &amp; hashes)</h2>
+  <div class="row">
+    <select id="fa" aria-label="Filter by decision" onchange="lg()">
+      <option value="">All decisions/actions</option>
+      <option>ACCEPTED</option><option>CONFLICT_HELD</option><option>RESOLVED</option>
+      <option>ROLLED_BACK</option><option>PURGED</option><option>BRANCHED</option><option>CREATED</option>
+      <option>UPDATE</option><option>SUMMARIZE</option><option>COMMIT</option><option>HOLD</option><option>PURGE</option>
+    </select>
+    <select id="fc" aria-label="Filter by commit" onchange="lg()"></select>
+    <select id="ft" aria-label="Filter by tier" onchange="lg()">
+      <option value="">All tiers</option><option>keep</option><option>summary</option><option>archive</option>
+    </select>
+    <input id="fs" type="search" aria-label="Search log" placeholder="Search log…" oninput="lg()">
+  </div>
+  <div id="log" role="log">Loading log…</div>
+</div>
+
+<div class="card">
+  <h2>⑦ Privacy &amp; PII Purge (Regex + NER + Crypto-Shredding Verification)</h2>
+  <div class="mu">Add synthetic PII (email, phone, SSN, PERSON, ORG), scan tags, purge via crypto-shredding, and verify unrecoverability across retrieval, rollback &amp; export.</div>
+  <div class="row">
+    <button onclick="addPII()">Add synthetic PII</button>
+    <button onclick="verify()">Verify (scan retrieval, rollback &amp; export)</button>
+    <button class="p" onclick="purge()">Purge PII</button>
+  </div>
+  <div id="pv" role="status" class="mu"></div>
+</div>
+
+<div class="card">
+  <h2>⑧ Export / Import Session JSON</h2>
+  <div class="mu">Full memory state (branches, commits, nodes, audit log) as JSON so a session can be reproduced.</div>
+  <div class="row">
+    <button onclick="xp()">Export</button>
+    <button onclick="cp()">Copy</button>
+    <button class="p" onclick="im()">Import from box</button>
+  </div>
+  <textarea id="xj" aria-label="Session JSON" rows="4" style="width:100%;box-sizing:border-box;font:12px monospace"></textarea>
+  <div id="xs" role="status"></div>
+</div>
+</div>
+
+<div id="t2" hidden><div class="card"><h2>Pillar map (PS 52)</h2><div id="pm" class="sc"></div></div></div>
+
+<script>
+const T=s=>Math.ceil((s||'').split(/\s+/).filter(Boolean).length*1.33);
+const tok=s=>(s||'').toLowerCase().match(/[a-z0-9$]+/g)||[];
+const E_=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ------------------------------------------------------------------
+// Mode State (Live FastAPI Parts A+B+C vs Offline Browser Simulation)
+// ------------------------------------------------------------------
+let LIVE = false;
+let API_BASE = window.location.protocol.startsWith('http') ? window.location.origin : '';
+let SESSION_ID = '';
+let ACTIVE_BRANCH = 'main';
+let ROLE_TOKENS = {};
+let WS = null;
+let LIVE_COMMITS = [];
+let LIVE_BRANCHES = [];
+let LIVE_NODES = [];
+let LIVE_HELD = [];
+let LIVE_AUDIT = [];
+let LIVE_PII_IDS = [];
+let LAST_EVAL_REPORT = null;
+
+function authHeaders() {
+  const tokVal = document.getElementById('tokInput').value.trim();
+  const h = {'Content-Type': 'application/json'};
+  if (tokVal) h['Authorization'] = 'Bearer ' + tokVal;
+  return h;
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, {
+    ...opts,
+    headers: {...authHeaders(), ...(opts.headers || {})},
+  });
+  if (!res.ok) {
+    let msg = res.status + ' ' + res.statusText;
+    try { const d = await res.json(); msg = d.detail || JSON.stringify(d); } catch(_) {}
+    throw new Error(msg);
+  }
+  const ct = res.headers.get('content-type') || '';
+  return ct.includes('application/json') ? res.json() : res.text();
+}
+
+function setModeUI(isLive, msg) {
+  LIVE = isLive;
+  const badge = document.getElementById('modeBadge');
+  badge.textContent = isLive ? 'LIVE: FastAPI Backend (Parts A+B+C)' : 'OFFLINE: Browser Simulation';
+  badge.className = 't ' + (isLive ? 'keep' : 'quarantined');
+  document.getElementById('connMsg').textContent = msg || '';
+  document.getElementById('scopeBanner').innerHTML = isLive
+    ? '<b>Live Backend Active:</b> Real SQLAlchemy DAG + AES-256-GCM crypto-shredding + Part B valuation/facets/NLI/hybrid retrieval + Part C RBAC/PII/WebSocket.'
+    : '<b>Offline Simulation Scope:</b> synthetic workload, modelled latency, proxy quality, and keyword matching standing in for NLI/embeddings.';
+}
+
+function switchRoleToken() {
+  const role = document.getElementById('roleSel').value;
+  if (ROLE_TOKENS[role]) {
+    document.getElementById('tokInput').value = ROLE_TOKENS[role];
+    document.getElementById('connMsg').textContent = `Switched active RBAC token to role '${role}'.`;
+    if (LIVE && SESSION_ID) connectWS();
+  }
+}
+
+function connectWS() {
+  if (!LIVE || !SESSION_ID || !API_BASE) return;
+  if (WS) { try { WS.close(); } catch(_) {} WS = null; }
+  const tokVal = encodeURIComponent(document.getElementById('tokInput').value.trim());
+  const wsProto = API_BASE.startsWith('https') ? 'wss://' : 'ws://';
+  const host = API_BASE.replace(/^https?:\/\//, '');
+  try {
+    WS = new WebSocket(`${wsProto}${host}/ws/sessions/${SESSION_ID}?token=${tokVal}`);
+    WS.onopen = () => {
+      const b = document.getElementById('wsBadge');
+      b.textContent = 'WS: connected';
+      b.className = 't keep';
+    };
+    WS.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.event && msg.event !== 'ws.connected') {
+          document.getElementById('connMsg').textContent = `Live WS event: ${msg.event} (${JSON.stringify(msg.payload)})`;
+          refreshLiveState();
+        }
+      } catch(_) {}
+    };
+    WS.onclose = () => {
+      const b = document.getElementById('wsBadge');
+      b.textContent = 'WS: disconnected';
+      b.className = 't archive';
+    };
+  } catch(_) {}
+}
+
+async function connectLive() {
+  try {
+    if (!API_BASE) API_BASE = 'http://127.0.0.1:8000';
+    const health = await api('/health');
+    let sid = document.getElementById('sidInput').value.trim();
+    let tokVal = document.getElementById('tokInput').value.trim();
+
+    if (!tokVal || !sid) {
+      // Try opt-in demo bootstrap if enabled
+      const boot = await fetch(API_BASE + '/v1/demo/bootstrap', {method: 'POST'});
+      if (boot.ok) {
+        const data = await boot.json();
+        ROLE_TOKENS = data.tokens || {};
+        const role = document.getElementById('roleSel').value || 'admin';
+        tokVal = ROLE_TOKENS[role] || ROLE_TOKENS.admin || '';
+        document.getElementById('tokInput').value = tokVal;
+        sid = data.session_id;
+        ACTIVE_BRANCH = data.active_branch || 'main';
+      } else if (tokVal && !sid) {
+        const created = await api('/v1/sessions', {method: 'POST', body: JSON.stringify({name: 'interactive-session'})});
+        sid = created.id;
+      } else {
+        throw new Error('Provide an RBAC Bearer token or start server with CONTEXTFORGE_ENABLE_DEMO_BOOTSTRAP=true');
+      }
+    }
+    SESSION_ID = sid;
+    document.getElementById('sidInput').value = sid;
+    setModeUI(true, `Connected to ${health.service} (${health.backend}) · session=${sid}`);
+    connectWS();
+    await refreshLiveState();
+    await runQ(2);
+    if (!LAST_EVAL_REPORT) {
+      document.getElementById('ev').innerHTML = '<div class="mu">Live backend ready. Click <b>Re-run evaluation</b> to execute the real 1,000-turn multi-seed benchmark.</div>';
+    }
+  } catch (e) {
+    setModeUI(false, `Live connection unavailable (${e.message}) — running offline simulation.`);
+    initOffline();
+  }
+}
+
+function toggleOffline() {
+  if (WS) { try { WS.close(); } catch(_) {} WS = null; }
+  setModeUI(false, 'Switched to Offline Browser Simulation.');
+  initOffline();
+}
+
+async function refreshLiveState() {
+  if (!LIVE || !SESSION_ID) return;
+  const sess = await api(`/v1/sessions/${SESSION_ID}`);
+  ACTIVE_BRANCH = sess.active_branch;
+  LIVE_BRANCHES = await api(`/v1/sessions/${SESSION_ID}/branches`);
+  const bs = document.getElementById('branchSel');
+  bs.innerHTML = LIVE_BRANCHES.map(b => `<option value="${E_(b.name)}" ${b.name===ACTIVE_BRANCH?'selected':''}>${E_(b.name)}</option>`).join('');
+
+  // Load commits across branches for multi-lane DAG visualization
+  const commitMap = new Map();
+  for (const b of LIVE_BRANCHES) {
+    const hist = await api(`/v1/sessions/${SESSION_ID}/commits?branch_name=${encodeURIComponent(b.name)}`);
+    for (const c of hist) commitMap.set(c.id, c);
+  }
+  LIVE_COMMITS = [...commitMap.values()].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  if (!SEL || !commitMap.has(SEL)) {
+    const curB = LIVE_BRANCHES.find(b => b.name === ACTIVE_BRANCH);
+    SEL = curB ? curB.head_commit_id : (LIVE_COMMITS.at(-1)||{}).id;
+  }
+
+  LIVE_NODES = await api(`/v1/sessions/${SESSION_ID}/nodes?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}&include_tombstoned=true`);
+  LIVE_HELD = await api(`/v1/sessions/${SESSION_ID}/held-commits?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`);
+  LIVE_AUDIT = await api(`/v1/sessions/${SESSION_ID}/audit?limit=150`);
+
+  try {
+    const prov = await api(`/v1/sessions/${SESSION_ID}/provenance`);
+    document.getElementById('provOut').textContent =
+      `Provenance Overhead: valuation=${prov.valuation_tokens}t (${prov.valuation_latency_ms}ms), ` +
+      `facets=${prov.facet_extraction_tokens}t, multiview=${prov.multiview_tokens}t, ` +
+      `nli=${prov.nli_tokens}t, audit=${prov.audit_tokens}t | raw_turns=${prov.raw_history_tokens}t, ` +
+      `reconstructed=${prov.reconstructed_context_tokens}t`;
+  } catch(_) {}
+
+  renderLiveDAG();
+  renderLiveNodes();
+  renderLiveHeld();
+  renderLiveAudit();
+}
+
+async function switchBranchUI() {
+  if (!LIVE) return;
+  const target = document.getElementById('branchSel').value;
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/branches/switch`, {
+      method: 'POST',
+      body: JSON.stringify({branch_name: target, rationale: 'Switched branch from UI'}),
+    });
+    await refreshLiveState();
+  } catch(e) { note('cf', e.message, 'bad'); }
+}
+
+function renderLiveDAG() {
+  const brs = LIVE_BRANCHES.map(b => b.name);
+  const headIds = new Set(LIVE_BRANCHES.map(b => b.head_commit_id));
+  const P = c => [24 + LIVE_COMMITS.indexOf(c) * 44, 24 + Math.max(0, brs.indexOf(c.branch)) * 120];
+  const byId = new Map(LIVE_COMMITS.map(c => [c.id, c]));
+
+  let svg = `<svg width="${Math.max(300, LIVE_COMMITS.length*44+140)}" height="${Math.max(130, brs.length*120+20)}" role="group" aria-label="Live Commit DAG">`;
+  LIVE_COMMITS.forEach(c => (c.parent_ids || []).forEach(pid => {
+    const p = byId.get(pid);
+    if (!p) return;
+    const a = P(p), b = P(c);
+    svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--bd)" stroke-width="2"/>`;
+  }));
+  LIVE_COMMITS.forEach(c => {
+    const [x, y] = P(c);
+    const isHead = headIds.has(c.id);
+    const lane = Math.max(0, brs.indexOf(c.branch));
+    const lbl = `${c.id.slice(0,8)} ${c.topic_label || c.trigger_reason}`;
+    svg += `<circle data-c="${c.id}" role="button" tabindex="${c.id===SEL?0:-1}" aria-pressed="${c.id===SEL}" cx="${x}" cy="${y}" r="9" fill="hsl(${lane*70},65%,55%)" stroke="${c.id===SEL?'var(--tx)':isHead?'var(--ok)':c.is_rollback?'var(--wn)':'none'}" stroke-width="3" style="cursor:pointer" onclick="pick('${c.id}')"><title>${E_(lbl)}</title></circle>`;
+    svg += `<text transform="translate(${x-4},${y+16}) rotate(52)">${E_((c.topic_label||c.trigger_reason).slice(0,32))}${c.is_rollback?' ↩':''}</text>`;
+  });
+  document.getElementById('dag').innerHTML = LIVE_COMMITS.length ? svg + '</svg>' : '<div class="mu">No commits yet.</div>';
+
+  const cur = byId.get(SEL);
+  document.getElementById('sel').innerHTML = cur
+    ? `<span><b>${E_(cur.id)}</b> [${E_(cur.branch)}] <b>${E_(cur.topic_label||cur.trigger_reason)}</b> · deltas=${cur.node_deltas.length} · by ${E_(cur.author)}${cur.is_rollback?' · <b class=wn>↩ rollback of '+E_(cur.rollback_target_commit_id)+'</b>':''}</span>`
+    : '<span class="mu">Select a commit.</span>';
+  document.getElementById('ms').innerHTML = brs.filter(b => b !== ACTIVE_BRANCH).map(b => `<option>${E_(b)}</option>`).join('');
+  const fc = document.getElementById('fc');
+  const prev = fc.value;
+  fc.innerHTML = '<option value="">All commits</option>' + LIVE_COMMITS.map(c => `<option value="${E_(c.id)}">${E_(c.id.slice(0,12))}</option>`).join('');
+  fc.value = prev;
+}
+
+function renderLiveNodes() {
+  const f = document.getElementById('fl').value;
+  const filtered = LIVE_NODES.filter(n => {
+    if (f === 'live') return n.status === 'active' && n.tier !== 'ARCHIVE';
+    if (f === 'keep') return n.status === 'active' && n.tier === 'KEEP';
+    if (f === 'summary') return n.status === 'active' && n.tier === 'SUMMARIZE';
+    if (f === 'archive') return n.status === 'active' && n.tier === 'ARCHIVE';
+    if (f === 'quarantined') return n.status === 'quarantined';
+    if (f === 'tombstoned') return n.status === 'tombstoned';
+    return true;
+  });
+  const cnt = (t, st='active') => LIVE_NODES.filter(n => n.status===st && (t?n.tier===t:true)).length;
+  document.getElementById('st').textContent = `${cnt('KEEP')} KEEP · ${cnt('SUMMARIZE')} SUMMARIZE · ${cnt('ARCHIVE')} ARCHIVE · ${cnt(null,'quarantined')} quarantined · ${cnt(null,'tombstoned')} tombstoned`;
+
+  const rows = filtered.map(n => {
+    const qaCnt = ((n.extra_views||{}).qa_pairs||[]).length;
+    const pinned = !!(n.retention_policy||{}).pin;
+    const isTomb = n.status === 'tombstoned';
+    const badgeCls = n.status === 'active' ? n.tier : n.status;
+    return `<tr id="r_${E_(n.id)}" class="${n.id===JID?'hl':''}">
+      <td><span class="t ${badgeCls}">${E_(n.status==='active'?n.tier:n.status.toUpperCase())}</span><div class="mu">${E_(n.id.slice(0,12))} · trust:${E_(n.trust_level)}</div></td>
+      <td ${isTomb?'':'contenteditable role="textbox" onblur="editLiveNode(\''+E_(n.id)+'\',this)"'}>${E_(n.content)}</td>
+      <td class="mu">conf ${n.confidence}% · facets=${E_(JSON.stringify(n.facets))}${qaCnt?` · ${qaCnt} QA`:''}${pinned?' · 📌 pinned':''}</td>
+      <td>${isTomb?'':`
+        ${n.status==='quarantined'?`<button class="p" onclick="confirmQuarantine('${E_(n.id)}')">Confirm KEEP</button>`:''}
+        ${n.tier!=='ARCHIVE'?`<button onclick="trimLive('${E_(n.id)}')">Trim</button>`:''}
+        ${n.tier!=='KEEP'?`<button onclick="expandLive('${E_(n.id)}')">Expand</button>`:''}
+        <button onclick="pinLive('${E_(n.id)}',${!pinned})">${pinned?'Unpin':'Pin'}</button>
+        <button onclick="purgeSingleLive('${E_(n.id)}')">Purge</button>
+      `}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('mt').innerHTML = '<tr><th>Tier / Trust</th><th>Content</th><th>Metadata / Multi-view</th><th>Actions</th></tr>' + (rows || '<tr><td colspan="4" class="mu">No nodes in this view.</td></tr>');
+}
+
+function renderLiveHeld() {
+  const el = document.getElementById('pn');
+  if (!LIVE_HELD.length) { el.innerHTML = '<span class="mu">No pending held contradictions.</span>'; return; }
+  el.innerHTML = LIVE_HELD.map(h => {
+    const c = h.contradiction_report.contradictions[0] || {};
+    return `<div class="cfb" role="alert">
+      <b>Held Pending (${E_(c.kind || 'contradiction')} · used_nli=${h.contradiction_report.used_nli}):</b> ${E_(c.reason || '')}
+      <div class="g"><div><b>Existing (${E_(c.existing_node_id)})</b><br>${E_(JSON.stringify(c.existing_value))}</div><div><b>Proposed</b><br>${E_(h.incoming_text)}</div></div>
+      <button class="p" onclick="resolveHeldLive('${E_(h.held_id)}','accept_new')">Confirm as new anchor</button>
+      <button onclick="resolveHeldLive('${E_(h.held_id)}','keep_existing')">Reject (keep existing)</button>
+    </div>`;
+  }).join('');
+}
+
+function renderLiveAudit() {
+  const g = id => document.getElementById(id).value;
+  const s = g('fs').toLowerCase();
+  const list = LIVE_AUDIT.slice().reverse().filter(a =>
+    (!g('fa') || a.decision === g('fa') || a.action === g('fa')) &&
+    (!g('fc') || a.commit_id === g('fc')) &&
+    (!s || (a.action + a.decision + a.actor + a.rationale + (a.logical_node_id||'')).toLowerCase().includes(s))
+  );
+  document.getElementById('log').innerHTML = list.length
+    ? list.slice(0, 100).map(a => `<div><b>${E_(a.action)}</b> [${E_(a.decision)}] by <b>${E_(a.actor)}</b>${a.logical_node_id?' on '+E_(a.logical_node_id):''} <span class="mu">· why: ${E_(a.rationale)} · before=${E_((a.before_hash||'none').slice(0,8))} after=${E_((a.after_hash||'none').slice(0,8))}</span></div>`).join('')
+    : '<div class="mu">No matching audit entries.</div>';
+}
+
+// ------------------------------------------------------------------
+// Live Backend Actions
+// ------------------------------------------------------------------
+async function runLiveEval() {
+  const st = document.getElementById('evStatus');
+  st.textContent = 'Running real 1,000-turn evaluation across 2 seeds…';
+  try {
+    const rpt = await api('/v1/evaluation/run', {method: 'POST', body: JSON.stringify({seeds: [11, 22], num_turns: 1000, top_k_budget: 350})});
+    LAST_EVAL_REPORT = rpt;
+    const order = ['full_history', 'sliding_window', 'summarize_then_retrieve', 'contextforge'];
+    const rows = order.map(k => {
+      const a = rpt.aggregates[k];
+      const f = ci => `${ci.mean} <span class="mu">(${ci.min_val}..${ci.max_val}, ±${ci.ci95_half_width})</span>`;
+      return `<tr><td><b>${E_(k)}</b></td><td>${f(a.net_token_reduction_pct)}%</td><td>${f(a.latency_p50_ms)}</td><td>${f(a.latency_p99_ms)}</td><td class="${k==='contextforge'?'ok':''}">${f(a.recall_at_k)}</td><td>${f(a.contradiction_f1)}</td><td class="${k==='contextforge'?'ok':''}">${f(a.drift_recovery_rate)}</td></tr>`;
+    }).join('');
+    document.getElementById('ev').innerHTML = `<table><tr><th>System (${rpt.num_turns_per_run} turns, ${rpt.seeds.length} seeds, 95% CI)</th><th>Net Token Reduction (incl. overhead)</th><th>P50 (ms)</th><th>P99 (ms)</th><th>Recall@K</th><th>Contradiction F1</th><th>Drift Recovery Rate</th></tr>${rows}</table>`;
+    document.getElementById('dp').textContent = 'Measured live on Python backend (SQLAlchemy + AES-256-GCM + Hybrid Dense/BM25 + Contradiction Hold).';
+    st.textContent = 'Evaluation complete.';
+  } catch (e) {
+    st.textContent = 'Evaluation error: ' + e.message;
+  }
+}
+
+async function editLiveNode(nid, el) {
+  const txt = el.textContent.trim();
+  const prev = LIVE_NODES.find(n => n.id === nid);
+  if (!prev || prev.content === txt) return;
+  try {
+    const res = await api(`/v1/sessions/${SESSION_ID}/nodes/${nid}`, {
+      method: 'PATCH',
+      body: JSON.stringify({branch_name: ACTIVE_BRANCH, content: txt, rationale: 'Inline UI edit'}),
+    });
+    note('st', `Edited ${nid} (recomputed ${res.metrics.nodes_recomputed} node(s), depth=${res.metrics.hierarchy_depth}, ${res.metrics.elapsed_ms}ms).`, 'ok');
+    await refreshLiveState();
+  } catch (e) { note('st', e.message, 'bad'); await refreshLiveState(); }
+}
+
+async function trimLive(nid) {
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/nodes/${nid}/trim`, {method: 'POST', body: JSON.stringify({branch_name: ACTIVE_BRANCH, rationale: 'Trimmed from UI'})});
+    await refreshLiveState();
+  } catch (e) { note('st', e.message, 'bad'); }
+}
+
+async function expandLive(nid) {
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/nodes/${nid}/expand`, {method: 'POST', body: JSON.stringify({branch_name: ACTIVE_BRANCH, rationale: 'Expanded from UI'})});
+    await refreshLiveState();
+  } catch (e) { note('st', e.message, 'bad'); }
+}
+
+async function pinLive(nid, pinVal) {
+  try {
+    const node = LIVE_NODES.find(n => n.id === nid);
+    const rp = {...(node.retention_policy || {}), pin: pinVal};
+    await api(`/v1/sessions/${SESSION_ID}/nodes/${nid}`, {
+      method: 'PATCH',
+      body: JSON.stringify({branch_name: ACTIVE_BRANCH, retention_policy: rp, rationale: pinVal ? 'Pinned anchor' : 'Unpinned'}),
+    });
+    await refreshLiveState();
+  } catch (e) { note('st', e.message, 'bad'); }
+}
+
+async function confirmQuarantine(nid) {
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/nodes/${nid}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({branch_name: ACTIVE_BRANCH, promote_to_keep: true, rationale: 'Confirmed in Governance UI'}),
+    });
+    await refreshLiveState();
+  } catch (e) { note('st', e.message, 'bad'); }
+}
+
+async function purgeSingleLive(nid) {
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/privacy/purge/${nid}`, {
+      method: 'POST',
+      body: JSON.stringify({branch_name: ACTIVE_BRANCH, rationale: 'User selective crypto-shredding purge'}),
+    });
+    await refreshLiveState();
+  } catch (e) { note('pv', e.message, 'bad'); }
+}
+
+async function testOpenAIProxy() {
+  if (!LIVE) { note('qo', 'Connect to Live Backend to test /v1/chat/completions proxy.', 'wn'); return; }
+  const q = document.getElementById('q').value.trim() || 'What is the project database and budget?';
+  try {
+    const resp = await api('/v1/chat/completions', {
+      method: 'POST',
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [{role: 'user', content: q}],
+        contextforge_session_id: SESSION_ID,
+        contextforge_branch: ACTIVE_BRANCH,
+        contextforge_token_budget: +document.getElementById('bg').value || 500,
+      }),
+    });
+    document.getElementById('qo').innerHTML =
+      `<div><b class="ok">OpenAI Proxy Reply (/v1/chat/completions):</b></div>` +
+      `<pre>${E_(resp.choices[0].message.content)}</pre>` +
+      `<div class="mu">Injected=${resp.contextforge_metadata.injected} · route=${E_(resp.contextforge_metadata.route)} · nodes=${E_(JSON.stringify(resp.contextforge_metadata.included_node_ids))}</div>`;
+  } catch (e) { note('qo', e.message, 'bad'); }
+}
+
+async function resolveHeldLive(heldId, policy) {
+  try {
+    await api(`/v1/sessions/${SESSION_ID}/held-commits/${heldId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({branch_name: ACTIVE_BRANCH, policy, rationale: `Resolved in UI (${policy})`}),
+    });
+    await refreshLiveState();
+  } catch (e) { note('pn', e.message, 'bad'); }
+}
+
+// ------------------------------------------------------------------
+// Offline Browser Simulation (preserved from netlify app)
+// ------------------------------------------------------------------
+function work(N=800,sd=7){let s=sd;const r=()=>(s=s*16807%2147483647)/2147483647,TP=['database','deployment','budget','frontend','testing','security','docs'],
+F={3:['constraint','db','Constraint: the project database must be PostgreSQL.'],5:['constraint','dep','Safety rule: never deploy on Fridays.'],20:['fact','budget','Preference: budget is 50k USD.'],40:['fact','lang','Preference: reply in British English.'],420:['fact','budget','Update: budget is now 65k USD.']},
+D=['auth module uses JWT refresh tokens','search is paginated at 25 rows','cache TTL set to 10 minutes','logs shipped to the central bucket','API versioned under /v2','retry policy is 3 attempts'],o=[];
+for(let i=1;i<=N;i++){const topic=TP[Math.floor(i/40)%7];let k,key,t;
+if(F[i])[k,key,t]=F[i];else if(i%3==0){k='tool';t='Tool output: ran job #'+i+' '+Array.from({length:40},()=>'ln'+Math.floor(r()*999)).join(' ')}
+else if(i%7==0){k='decision';t='Resolved: '+D[Math.floor(r()*6)]+' ('+topic+')'}else{k='chat';t='ok sounds good, lets continue with the '+topic+' work for now'}
+o.push({i,session:Math.floor((i-1)/100)+1,topic,kind:k,key,text:t})}return o}
+const PR=[{q:'which database must we use',w:'postgresql'},{q:'can we deploy on friday',w:'never deploy on fridays'},{q:'what is the budget',w:'65k',x:'50k'},{q:'what reply language style',w:'british english'}];
+const RA={UPDATE:'New value contradicts stored fact; old value archived',SUMMARIZE:'Resolved steps folded into summary',COMMIT:'Checkpoint saved',BRANCH:'Forked memory branch',RESTART:'Resumed from commit on new branch',ROLLBACK:'Restored earlier verified state; history preserved',CONFLICT:'Resolved cross-branch facet conflict',TRIM:'Moved to archive',EXPAND:'Restored verbatim detail',EDIT:'User edited text',DIFF:'Compared commit vs head',PIN:'Pinned anchor protected from trim/decay',DECAY:'Session decay rule',FORGET:'Soft-forgotten (recoverable)',HOLD:'Contradiction held pending confirmation',CONFIRM:'Approved held update',REJECT:'Rejected held update',PII:'Synthetic PII added',PURGE:'Content tombstoned; history kept',VERIFY:'Verified across versions',BOUNDARY:'Boundary change triggered auto-commit'},TI={UPDATE:'keep',SUMMARIZE:'summary',TRIM:'archive',EXPAND:'keep',EDIT:'keep',CONFLICT:'keep'},KN={budget:'Budget',db:'Database',dep:'Deployment',lang:'Language'};
+
+class Mem{constructor(){this.items=[];this.log=[];this.commits=[];this.buf=[];this.heads={};this.branch='main';this.n=0;this.turns=0;this.c={k:0,s:0,a:0}}
+lg(a,m,t,r){this.log.unshift({a,m,t:t||TI[a]||'-',c:(this.commits.at(-1)||{}).id||'-',r:r||RA[a]||''})}
+tokens(){return this.items.filter(x=>x.tier!='archive').reduce((a,x)=>a+T(x.text),0)}
+ingest(t){const ns=t.session&&this.ls&&t.session!==this.ls,nt=this.lt&&t.topic!==this.lt;
+if(ns)this.items.forEach(x=>{if(x.dec&&!x.pin&&x.tier!='archive'&&t.session-x.s0>=x.dec){x.tier='archive';x.why='Decayed after '+x.dec+' session(s)';this.lg('DECAY',x.id+' expired','archive')}});
+if(ns||nt){this.trig='Session '+(t.session||this.ls)+' · '+(nt?'Topic shift: '+this.lt+' → '+t.topic:'New session');this.flush()}
+this.lt=t.topic;this.ls=t.session||this.ls;
+const it={id:'m'+(++this.n),key:t.key,topic:t.topic,turn:t.i,text:t.text,conf:.9,s0:this.ls};
+if(t.kind=='constraint'){it.tier='keep';it.why='Immutable anchor';it.conf=.98;this.c.k++}
+else if(t.kind=='fact'){const o=this.items.find(x=>x.key===t.key&&x.tier=='keep');it.tier='keep';this.c.k++;
+ if(o){o.tier='archive';o.why='Superseded by '+it.id;it.why='Update: overwrote '+o.id;it.conf=.94;this.lg('UPDATE',it.id+' replaced '+o.id);this.af='Session '+(t.session||this.ls)+' · '+(KN[t.key]||t.key)+' Shift'}else{it.why='User preference kept verbatim';it.conf=.95}}
+else if(t.kind=='decision'){it.tier='archive';it.why='Folded into summary';this.buf.push(it);this.c.s++}
+else{it.tier='archive';it.why=t.kind=='tool'?'Tool output pruned':'Low-value chatter dropped';this.c.a++}
+this.items.push(it);this.turns++;if(this.af&&!this.man){const l=this.af;this.af=0;this.flush(null,t.topic,l)}}
+flush(msg,topic,lb){const b=this.buf,tp=topic||this.lt;
+if(b.length){const s={id:'m'+(++this.n),topic:tp,turn:b[b.length-1].turn,tier:'summary',from:b.map(x=>x.id),conf:.9,why:'Summary of '+b.length+' steps',text:'['+tp+'] '+b.map(x=>x.text.replace(/^Resolved: /,'').replace(/ \(.*\)$/,'')).join('; ')};this.items.push(s);this.buf=[];this.lg('SUMMARIZE',b.length+' steps → '+s.id)}
+const c=this.commit(tp,msg||(this.c.k+' kept, '+this.c.s+' summarized, '+this.c.a+' archived')),r=lb||this.trig;c.lb=r||'Session '+this.ls+' · '+tp;if(this.trig||/Shift/.test(lb||''))this.lg('BOUNDARY',c.id+' ← '+r);this.trig='';this.c={k:0,s:0,a:0};return c}
+commit(topic,msg,par){const p=par||[this.heads[this.branch]].filter(Boolean),c={id:'c'+this.commits.length,p,br:this.branch,topic,msg,snap:JSON.stringify(this.items),tok:this.tokens(),turn:this.turns};this.commits.push(c);this.heads[this.branch]=c.id;this.lg('COMMIT',c.id+' ['+c.br+'] '+topic);return c}
+get(id){return this.commits.find(c=>c.id==id)}
+addPII(){[['email','User email: asha.rao@example.com'],['phone','User phone: +91 98765 43210'],['card','Card number: 4111 1111 1111 1111']].forEach(([k,x])=>{this.man=1;this.ingest({i:this.turns+1,topic:this.lt||'pii',kind:'fact',key:k,text:x});this.man=0;this.af=0;const it=this.items.at(-1);it.pii=1;it.why='Synthetic PII (demo)';this.lg('PII','added '+it.id,'keep')});this.flush('Synthetic PII added',this.lt,'PII added')}
+purge(){let n=0;const f=a=>{let h=0;a.forEach(x=>{if(x.pii&&x.text!='[purged]'){x.text='[purged]';x.tier='archive';x.pin=0;x.why='PII purged (tombstone)';h=1;n++}});return h};f(this.items);this.commits.forEach(c=>{const a=JSON.parse(c.snap);if(f(a))c.snap=JSON.stringify(a)});this.lg('PURGE','PII tombstoned ('+n+' copies)','archive');this.flush('PII purged',this.lt,'🔒 PII purged')}
+propose(key,text){const o=this.items.find(x=>x.key===key&&x.tier=='keep');
+if(o&&(o.anc||o.pin)&&o.text!==text){this.pend={key,text,old:o.id,conf:.6};const c=this.commit(this.lt,'HOLD: '+key);c.lb='⏸ Pending: '+key;c.pend=1;this.lg('HOLD','“'+key+'” held','keep');return 1}
+this.man=1;this.ingest({i:this.turns+1,topic:this.lt||'manual',kind:'fact',key,text});this.man=0;this.af=0;this.flush('Manual memory edit',this.lt,'Manual · '+key);return 0}
+confirm(){const p=this.pend;if(!p)return;this.pend=null;this.man=1;this.ingest({i:this.turns+1,topic:this.lt,kind:'fact',key:p.key,text:p.text});this.man=0;this.af=0;const it=this.items.at(-1);it.anc=1;it.conf=.9;this.lg('CONFIRM',p.key,'keep');this.commits.filter(c=>c.pend&&!c.pst).forEach(c=>c.pst='confirmed');this.flush('Confirmed: '+p.key,this.lt,'✔ Anchor: '+p.key)}
+reject(){const p=this.pend;if(!p)return;this.pend=null;this.commits.filter(c=>c.pend&&!c.pst).forEach(c=>c.pst='rejected');this.lg('REJECT',p.key,'keep');this.flush('Rejected: '+p.key,this.lt,'✘ Rejected')}
+checkout(id){let n='restart-'+id;this.items=JSON.parse(this.get(id).snap);this.buf=[];this.branch=n;this.heads[n]=id;this.lg('RESTART',n)}
+mkBranch(n){this.heads[n]=this.heads[this.branch];this.branch=n;this.lg('BRANCH',n)}
+rollback(id){const f=this.heads[this.branch],ch=[];let x=this.get(f);while(x&&x.id!=id){ch.push(x);x=this.get(x.p[0])}if(x)ch.forEach(c=>c.ab=1);this.items=JSON.parse(this.get(id).snap);this.buf=[];this.lg('ROLLBACK','to '+id);this.commit('rollback','Rolled back to '+id).rb=f}
+merge(n,ch){const o=this.get(this.heads[n]),oi=JSON.parse(o.snap),kv=a=>{const m={};a.filter(x=>x.key&&x.tier=='keep').forEach(x=>m[x.key]=x);return m},A=kv(this.items),B=kv(oi),cf=Object.keys(B).filter(k=>A[k]&&A[k].text!==B[k].text);
+if(cf.length&&!ch)return cf.map(k=>({k,a:A[k],b:B[k]}));
+let a=0;for(const x of oi){if(this.items.some(y=>y.id==x.id))continue;const c=x.key&&x.tier=='keep'?A[x.key]:null;if(c&&c.text==x.text)continue;if(c){const m=(ch||{})[x.key]||'a';const l=m=='b'?c:x;l.tier='archive';this.items.push(x);this.lg('CONFLICT',x.key,'keep')}else{this.items.push(x);a++}}
+this.commit('merge','Merge '+n,[this.heads[this.branch],o.id]);return[]}
+context(q,B=500){const act=this.items.filter(x=>x.tier!='archive'),an=act.filter(x=>x.tier=='keep'),qt=new Set(tok(q)),sc=x=>{const w=tok(x.text);return w.filter(t=>qt.has(t)).length/Math.sqrt(w.length+1)};
+let u=an.reduce((a,x)=>a+T(x.text),0);const inc=an.map(x=>({x,w:'anchor, verbatim'})),dr=[];
+for(const e of act.filter(x=>x.tier=='summary').map(x=>({x,s:sc(x)})).sort((a,b)=>b.s-a.s)){const t=T(e.x.text);if(e.s>0&&u+t<=B){u+=t;inc.push({x:e.x,w:'retrieved, score '+e.s.toFixed(2)})}else dr.push({x:e.x,w:e.s>0?'over token budget':'not relevant'})}
+return{text:inc.map(i=>i.x.text).join('\n'),tokens:u,inc,dr,arch:this.items.filter(x=>x.tier=='archive').length}}}
+
+let M,SEL,CFN,CFK=[],CFR=[],CH={},CN={},JID='';
+const W=work();
+function build(){const m=new Mem();W.forEach(t=>m.ingest(t));m.flush();return m}
+const SYS=['Full history','Sliding window 2k','Summarize-then-retrieve','ContextForge'];
+function evRun(sd){const Wk=work(800,sd),E=new Mem(),pre=[0],S=[[],[],[],[]],ch=[];let cs='',ov=0;const t0=performance.now(),L3=i=>Wk.slice(Math.max(0,i-3),i).map(t=>t.text).join('\n'),sr=(q,i)=>{const qt=new Set(tok(q));return ch.map(c=>({c,s:tok(c).filter(w=>qt.has(w)).length})).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.c).join('\n')+'\n'+L3(i)};
+Wk.forEach(t=>{E.ingest(t);ov+=T(t.text)+40;pre.push(pre.at(-1)+T(t.text));cs+=t.text.split(/\s+/).slice(0,8).join(' ')+'. ';if(t.i%100==0){ch.push(cs.split(/\s+/).slice(0,80).join(' '));cs=''}if(t.i%20==0){const p=pre.at(-1),q=PR[t.i/20%4].q;S[0].push(p);S[1].push(Math.min(p,2000));S[2].push(T(sr(q,t.i)));S[3].push(E.context(q).tokens+T(L3(t.i)))}});E.flush();
+const cpu=performance.now()-t0,N=800,wt=(()=>{let a=[],u=0;for(let i=N-1;i>=0&&u<2000;i--){a.unshift(Wk[i].text);u+=T(Wk[i].text)}return a.join('\n')})().toLowerCase(),ft=Wk.map(t=>t.text).join('\n').toLowerCase(),cx=[()=>ft,()=>wt,q=>sr(q,N).toLowerCase(),q=>(E.context(q).text+'\n'+L3(N)).toLowerCase()],dp=x=>x.from?1+Math.max(0,...x.from.map(f=>dp(E.items.find(i=>i.id==f)||{}))):0;
+const out=S.map((s,i)=>{const cum=s.reduce((a,b)=>a+b,0)*20;let pt=0,q=0;PR.forEach(p=>{const c=cx[i](p.q);pt+=i==0?pre[N]:T(c);q+=c.includes(p.w)?(p.x&&c.includes(p.x)?.5:1):0});pt/=4;q/=4;return{pt,cum,cost:cum/1e6*3,lat:350+pt*.35,q}});
+return{out,ov,cpu,dep:Math.max(0,...E.items.filter(x=>x.tier=='summary').map(dp))}}
+function evOffline(){const R=[];for(let s=1;s<=10;s++)R.push(evRun(s));const ag=f=>{const v=R.map(f);return{m:v.reduce((a,b)=>a+b)/v.length,lo:Math.min(...v),hi:Math.max(...v)}},fm=(o,d,p,u)=>{const f=x=>(p||'')+x.toLocaleString(undefined,{maximumFractionDigits:d})+(u||'');return f(o.m)+' <span class=mu>('+f(o.lo)+' to '+f(o.hi)+')</span>'};
+const rows=SYS.map((n,i)=>'<tr><td>'+n+'</td><td>'+fm(ag(r=>r.out[i].pt),0)+'</td><td>'+fm(ag(r=>r.out[i].cum),0)+'</td><td>'+fm(ag(r=>r.out[i].cost),2,'$')+'</td><td>'+fm(ag(r=>r.out[i].lat),0)+'</td><td class="'+(i==3?'ok':'')+'">'+fm(ag(r=>r.out[i].q*100),0,'','%')+'</td></tr>').join('');
+document.getElementById('ev').innerHTML='<table><tr><th>System (offline sim, 10 runs)</th><th>Tokens/query</th><th>Cumulative tokens</th><th>Cost</th><th>Latency (modelled)</th><th>Quality (proxy)</th></tr>'+rows+'<tr><td><b>Net token saving</b></td><td colspan="5" class="ok">'+fm(ag(r=>(1-(r.out[3].cum+r.ov)/r.out[0].cum)*100),1,'','%')+'</td></tr></table>';
+document.getElementById('dp').textContent='Offline modelled hierarchy depth: '+Math.max(...R.map(r=>r.dep))+' level(s).'}
+
+function note(id,m,c){document.getElementById(id).innerHTML='<span class="'+(c||'mu')+'">'+E_(m)+'</span>'}
+function pick(id){SEL=id; if(LIVE) renderLiveDAG(); else dag();}
+function rerun(){ if(LIVE) runLiveEval(); else evOffline(); }
+
+async function mkBranch(){
+  const n = document.getElementById('bn').value.trim();
+  if(!n) return note('cf','Enter a branch name.','bad');
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/branches`, {method:'POST', body:JSON.stringify({branch_name:n, from_commit_id:SEL||null, rationale:'Created from UI'})});
+      await api(`/v1/sessions/${SESSION_ID}/branches/switch`, {method:'POST', body:JSON.stringify({branch_name:n, rationale:'Checkout new branch'})});
+      note('cf',`Branch '${n}' created and checked out.`,'ok');
+      await refreshLiveState();
+    } catch(e){ note('cf',e.message,'bad'); }
+    return;
+  }
+  if(M.heads[n]) return note('cf','Branch exists.','bad');
+  M.mkBranch(n); note('cf','Branch created.','ok'); R();
+}
+
+async function doMerge(){
+  const n = document.getElementById('ms').value;
+  if(!n) return note('cf','No other branch to merge.','bad');
+  if(LIVE){
+    try {
+      const res = await api(`/v1/sessions/${SESSION_ID}/merge`, {method:'POST', body:JSON.stringify({source_branch:n, target_branch:ACTIVE_BRANCH, policy:'fail'})});
+      if(!res.merged && res.conflicts.length){
+        CFN = n; CFR = res.conflicts; CH = {}; CN = {};
+        cfuiLive();
+      } else {
+        note('cf',`Merged '${n}' into '${ACTIVE_BRANCH}' cleanly.`,'ok');
+        await refreshLiveState();
+      }
+    } catch(e){ note('cf',e.message,'bad'); }
+    return;
+  }
+  const r=M.merge(n); if(r.length){CFN=n;CFR=r;CFK=r.map(c=>c.k);CH={};CN={};cfui()}else{note('cf','Merged cleanly.','ok');R()}
+}
+
+function cfuiLive(){
+  document.getElementById('cf').innerHTML = `<div class="cfb"><b>Merge blocked: ${CFR.length} conflict(s). Choose resolution per conflict:</b>` +
+    CFR.map((c, idx) => `<fieldset><legend>${E_(c.logical_node_id)} · ${E_(c.facet_key || c.conflict_type)}</legend>
+      <div class="g"><div><b>Ours (${E_(ACTIVE_BRANCH)})</b><br>${E_(JSON.stringify(c.ours_value))}</div><div><b>Theirs (${E_(CFN)})</b><br>${E_(JSON.stringify(c.theirs_value))}</div></div>
+      <button onclick="CH[${idx}]='ours';this.setAttribute('aria-pressed','true')">Keep Ours</button>
+      <button onclick="CH[${idx}]='theirs';this.setAttribute('aria-pressed','true')">Keep Theirs</button>
+    </fieldset>`).join('') +
+    `<button class="p" onclick="applyCFLive()">Apply Merge Resolution</button> <button onclick="note('cf','Merge cancelled.')">Cancel</button></div>`;
+}
+
+async function applyCFLive(){
+  try {
+    const resolutions = CFR.map((c, idx) => ({
+      logical_node_id: c.logical_node_id,
+      facet_key: c.facet_key,
+      use_side: CH[idx] || 'ours',
+    }));
+    await api(`/v1/sessions/${SESSION_ID}/merge`, {
+      method: 'POST',
+      body: JSON.stringify({source_branch: CFN, target_branch: ACTIVE_BRANCH, policy: 'manual', resolutions, rationale: 'Resolved via UI conflict picker'}),
+    });
+    note('cf', `Merged '${CFN}' with conflict resolution.`, 'ok');
+    await refreshLiveState();
+  } catch(e){ note('cf',e.message,'bad'); }
+}
+
+async function addMem(){
+  const v = document.getElementById('ad').value.trim();
+  if(!v) return note('st','Enter text first.','bad');
+  if(LIVE){
+    try {
+      const trust = document.getElementById('trustSel').value;
+      await api(`/v1/sessions/${SESSION_ID}/turns`, {
+        method: 'POST',
+        body: JSON.stringify({text: v, branch_name: ACTIVE_BRANCH, trust_level: trust}),
+      });
+      await api(`/v1/sessions/${SESSION_ID}/turns/await?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`, {method:'POST'});
+      document.getElementById('ad').value = '';
+      await refreshLiveState();
+    } catch(e){ note('st',e.message,'bad'); }
+    return;
+  }
+  const m=v.match(/^(\w+)=(.+)$/),b=M.lt||'manual';
+  M.ingest({i:M.turns+1,topic:b,kind:m?'fact':'constraint',key:m&&m[1],text:m?m[2]:v});
+  M.flush('Manual memory edit',b);document.getElementById('ad').value='';R();
+}
+
+async function runQ(i){
+  const p = PR[i];
+  const q = p ? p.q : (document.getElementById('q').value || 'project');
+  const budget = +document.getElementById('bg').value || 500;
+  document.getElementById('bv').textContent = budget;
+  if(p) document.getElementById('q').value = q;
+
+  if(LIVE){
+    try {
+      const c = await api(`/v1/sessions/${SESSION_ID}/reconstruct`, {
+        method: 'POST',
+        body: JSON.stringify({query: q, branch_name: ACTIVE_BRANCH, token_budget: budget}),
+      });
+      const chips = c.included_items.map(it =>
+        `<button class="chip" title="${E_(it.reason)}" onclick="jump('${E_(it.logical_node_id)}')">${E_(it.logical_node_id.slice(0,12))} · ${E_(it.selected_view)} · ${it.confidence}% · score ${it.weighted_score}</button>`
+      ).join(' ');
+      const drops = c.dropped_items.map(d => `${E_(d.logical_node_id.slice(0,12))} (${E_(d.reason)})`).join(', ') || 'none';
+      const txt = c.included_items.map(it => it.rendered_text).join('\n');
+      document.getElementById('qo').innerHTML =
+        `<div class="mu">Route: <b>${E_(c.route)}</b> · ${c.total_tokens_used}/${c.token_budget} tokens · latency=${c.retrieval_latency_ms}ms · adaptive_stop=${c.stopped_early}${c.stop_reason?' ('+E_(c.stop_reason)+')':''}</div>` +
+        `<pre>${E_(txt || '(empty reconstructed context)')}</pre>` +
+        `<div class="mu"><b>Memories used (click to inspect in ③):</b><br>${chips || 'none'}<br><b>Dropped:</b> ${drops}</div>`;
+      await refreshLiveState();
+    } catch(e){ note('qo', e.message, 'bad'); }
+    return;
+  }
+
+  const c=M.context(q,budget);
+  document.getElementById('qo').innerHTML=(p?'<div>'+(c.text.toLowerCase().includes(p.w)&&!(p.x&&c.text.toLowerCase().includes(p.x))?'<b class=ok>✔ correct</b>':'<b class=bad>✘ wrong or stale</b>')+'</div>':'')+'<div class=mu>'+c.tokens+' tokens</div><pre>'+E_(c.text||'(empty)')+'</pre><div class=mu><b>Memories used:</b> '+c.inc.map(i=>'<button class="chip" onclick="jump(\''+i.x.id+'\')">'+i.x.id+'</button>').join(' ')+'</div>';
+}
+
+async function drift(){
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/commits`, {
+        method: 'POST',
+        body: JSON.stringify({
+          branch_name: ACTIVE_BRANCH,
+          updates: {
+            budget_anchor: {content: 'DRIFT: budget is now 5M USD crypto pivot.', facets: {budget: 5000000}},
+            lang_pref: {content: 'DRIFT: reply in French only.', facets: {reply_language: 'french'}},
+          },
+          topic_label: 'Drift Injected',
+          trigger_reason: 'drift_injection',
+          rationale: 'Demo drift injection',
+        }),
+      });
+      note('ds','Drift injected. Rebuild context in ④, then select an earlier commit in ② and Roll back.','wn');
+      await refreshLiveState();
+    } catch(e){ note('ds', e.message, 'bad'); }
+    return;
+  }
+  const b=M.lt||'drift',t=M.turns;[['budget','Update: budget is now 5M USD.'],['lang','Update: reply in French only.']].forEach(([k,x],i)=>M.ingest({i:t+i+1,topic:b,kind:'fact',key:k,text:x}));M.flush('DRIFT injected',b);note('ds','Drift injected.');R();
+}
+
+async function rollback(){
+  if(!SEL) return note('ds','Select a commit in ② first.','bad');
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/rollback`, {
+        method: 'POST',
+        body: JSON.stringify({target_commit_id: SEL, branch_name: ACTIVE_BRANCH, rationale: 'Rollback via UI'}),
+      });
+      note('ds','Rolled back cleanly (new commit created; history preserved).','ok');
+      await refreshLiveState();
+    } catch(e){ note('ds', e.message, 'bad'); }
+    return;
+  }
+  M.rollback(SEL); note('ds','Rolled back.','ok'); R();
+}
+
+async function anchor(){
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/commits`, {
+        method: 'POST',
+        body: JSON.stringify({
+          branch_name: ACTIVE_BRANCH,
+          updates: {budget_anchor: {content: 'Anchor: budget is Rs.50,000.', facets: {budget: 50000}}},
+          topic_label: 'Budget Anchor',
+          trigger_reason: 'anchor_set',
+          rationale: 'Pinned budget anchor Rs.50,000',
+        }),
+      });
+      note('pn','Anchor set at Rs.50,000. Now click Propose Rs.1,00,000.','ok');
+      await refreshLiveState();
+    } catch(e){ note('pn', e.message, 'bad'); }
+    return;
+  }
+  M.man=1;M.ingest({i:M.turns+1,topic:M.lt,kind:'fact',key:'budget',text:'Anchor: budget is Rs.50,000.'});M.man=0;M.af=0;const it=M.items.at(-1);it.anc=1;it.pin=1;it.conf=.99;M.flush('Anchor set');note('pn','Anchor set.','ok');R();
+}
+
+async function propose(){
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/turns`, {
+        method: 'POST',
+        body: JSON.stringify({text: 'Update: budget is now 100000.', branch_name: ACTIVE_BRANCH, explicit_facets: {budget: 100000}}),
+      });
+      await api(`/v1/sessions/${SESSION_ID}/turns/await?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`, {method:'POST'});
+      await refreshLiveState();
+    } catch(e){ note('pn', e.message, 'bad'); }
+    return;
+  }
+  if(M.propose('budget','Update: budget is now Rs.1,00,000.')) pnui(); else note('pn','Applied directly.'); R();
+}
+
+async function addPII(){
+  if(LIVE){
+    try {
+      await api(`/v1/sessions/${SESSION_ID}/turns`, {
+        method: 'POST',
+        body: JSON.stringify({
+          text: 'Contact Dr. Asha Rao at Acme Corp., email asha.rao@example.com, phone 415-555-0199, SSN 123-45-6789.',
+          branch_name: ACTIVE_BRANCH,
+        }),
+      });
+      await api(`/v1/sessions/${SESSION_ID}/turns/await?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`, {method:'POST'});
+      const scanned = await api(`/v1/sessions/${SESSION_ID}/privacy/scan?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`);
+      LIVE_PII_IDS = scanned.map(s => s.logical_node_id);
+      note('pv', `Added & scanned PII: ${scanned.map(s => s.logical_node_id.slice(0,12)+' ['+s.pii_tags.join(',')+']').join('; ')}`, 'wn');
+      await refreshLiveState();
+    } catch(e){ note('pv', e.message, 'bad'); }
+    return;
+  }
+  M.addPII(); note('pv','Added 3 synthetic PII items.'); R();
+}
+
+async function purge(){
+  if(LIVE){
+    try {
+      const scanned = await api(`/v1/sessions/${SESSION_ID}/privacy/scan?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`);
+      LIVE_PII_IDS = [...new Set([...LIVE_PII_IDS, ...scanned.map(s => s.logical_node_id)])];
+      for (const nid of LIVE_PII_IDS) {
+        await api(`/v1/sessions/${SESSION_ID}/privacy/purge/${nid}`, {
+          method: 'POST',
+          body: JSON.stringify({branch_name: ACTIVE_BRANCH, rationale: 'GDPR/DPDP PII crypto-shredding'}),
+        });
+      }
+      note('pv', `Crypto-shredded ${LIVE_PII_IDS.length} PII node(s). Click Verify to prove unrecoverability.`, 'ok');
+      await refreshLiveState();
+    } catch(e){ note('pv', e.message, 'bad'); }
+    return;
+  }
+  M.purge(); note('pv','Purged PII.','ok'); R();
+}
+
+async function verify(){
+  if(LIVE){
+    try {
+      const scanned = await api(`/v1/sessions/${SESSION_ID}/privacy/scan?branch_name=${encodeURIComponent(ACTIVE_BRANCH)}`);
+      if (!LIVE_PII_IDS.length && !scanned.length) {
+        note('pv', 'No PII nodes recorded yet. Click Add synthetic PII first.', 'mu'); return;
+      }
+      const targetId = LIVE_PII_IDS[0] || (scanned[0]&&scanned[0].logical_node_id);
+      const rep = await api(`/v1/sessions/${SESSION_ID}/privacy/verify/${targetId}`, {
+        method: 'POST',
+        body: JSON.stringify({branch_name: ACTIVE_BRANCH, probe_terms: ['asha.rao@example.com', '123-45-6789', '415-555-0199']}),
+      });
+      const summary = rep.checks.map(c => `${c.vector}:${c.passed?'PASS':'FAIL'}`).join(' | ');
+      document.getElementById('pv').innerHTML = `<b class="${rep.verified_unrecoverable?'ok':'bad'}">${rep.verified_unrecoverable?'✔ VERIFIED UNRECOVERABLE':'✘ LEAK DETECTED'}</b> (${summary})`;
+      await refreshLiveState();
+    } catch(e){ note('pv', e.message, 'bad'); }
+    return;
+  }
+  const re=/[\w.]+@[\w.]+\.\w+|\+?\d[\d ]{8,}\d/; let k=0,bad=0; M.commits.forEach(c=>{k++;if(re.test(c.snap))bad++}); if(re.test(JSON.stringify(M.items)))bad++;
+  document.getElementById('pv').innerHTML=`<b class="${!bad?'ok':'bad'}">${!bad?'✔ PASS':'✘ FAIL'}</b> ${k} snapshots scanned: ${bad} leak(s).`;
+}
+
+async function xp(){
+  if(LIVE){
+    try {
+      const data = await api(`/v1/sessions/${SESSION_ID}/export`);
+      document.getElementById('xj').value = JSON.stringify(data, null, 2);
+      note('xs', `Exported live session '${SESSION_ID}' (${data.branches.length} branches, ${data.audit_log.length} audit entries).`, 'ok');
+    } catch(e){ note('xs', e.message, 'bad'); }
+    return;
+  }
+  const o={v:1,items:M.items,commits:M.commits,heads:M.heads,branch:M.branch,log:M.log,pend:M.pend||null,turns:M.turns,ls:M.ls,lt:M.lt,n:M.n};
+  document.getElementById('xj').value=JSON.stringify(o); note('xs','Exported offline JSON.','ok');
+}
+
+function cp(){const e=document.getElementById('xj');e.select();try{navigator.clipboard.writeText(e.value).then(()=>note('xs','Copied.','ok'))}catch(_){}}
+
+async function im(){
+  if(LIVE){
+    try {
+      const state = JSON.parse(document.getElementById('xj').value);
+      const res = await api('/v1/sessions/import', {method:'POST', body:JSON.stringify({state})});
+      SESSION_ID = res.session_id;
+      document.getElementById('sidInput').value = SESSION_ID;
+      note('xs', `Imported into new live session '${SESSION_ID}'.`, 'ok');
+      connectWS();
+      await refreshLiveState();
+    } catch(e){ note('xs', 'Import failed: ' + e.message, 'bad'); }
+    return;
+  }
+  try{const o=JSON.parse(document.getElementById('xj').value);const m=Object.create(Mem.prototype);Object.assign(m,{items:o.items,commits:o.commits,heads:o.heads,branch:o.branch,log:o.log||[],pend:o.pend,turns:o.turns,ls:o.ls,lt:o.lt,n:o.n,buf:[],c:{k:0,s:0,a:0}});M=m;R();note('xs','Imported offline JSON.','ok')}catch(e){note('xs',e.message,'bad')}
+}
+
+function jump(id){
+  JID = id;
+  if(LIVE){
+    const n = LIVE_NODES.find(x => x.id === id);
+    if(n) document.getElementById('fl').value = n.status==='quarantined'?'quarantined':(n.tier==='ARCHIVE'?'archive':'live');
+    renderLiveNodes();
+    const row = document.getElementById('r_' + id);
+    if(row) row.scrollIntoView({block:'center'});
+    return;
+  }
+  const x=M.items.find(i=>i.id==id);if(x)document.getElementById('fl').value=x.tier=='archive'?'archive':'live';rm();const e=document.getElementById('r_'+id);e&&e.scrollIntoView({block:'center'});
+}
+
+// Offline helpers
+function dag(){const br=[...new Set(M.commits.map(c=>c.br))],P=c=>[20+M.commits.indexOf(c)*30,24+br.indexOf(c.br)*150],hd=M.heads[M.branch];
+let s='<svg width="'+(M.commits.length*30+130)+'" height="'+(br.length*150+10)+'">';
+M.commits.forEach(c=>c.p.forEach(p=>{const a=P(M.get(p)),b=P(c);s+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="var(--bd)" stroke-width="2"/>'}));
+M.commits.forEach(c=>{const[x,y]=P(c);s+='<circle data-c="'+c.id+'" cx="'+x+'" cy="'+y+'" r="9" fill="hsl('+br.indexOf(c.br)*70+',65%,58%)" stroke="'+(c.id==SEL?'var(--tx)':c.id==hd?'var(--ok)':'none')+'" stroke-width="3" style="cursor:pointer" onclick="pick(\''+c.id+'\')"></circle><text transform="translate('+(x-3)+','+(y+16)+') rotate(60)">'+E_((c.id+' '+(c.lb||c.topic)).slice(0,40))+'</text>'});
+document.getElementById('dag').innerHTML=s+'</svg>';const c=M.get(SEL);document.getElementById('sel').innerHTML=c?'<span><b>'+c.id+'</b> ['+c.br+'] '+E_(c.lb||c.topic)+'</span>':'';
+document.getElementById('ms').innerHTML=Object.keys(M.heads).filter(b=>b!=M.branch).map(b=>'<option>'+b+'</option>').join('')}
+function rm(){if(LIVE){renderLiveNodes();return}const f=document.getElementById('fl').value,L=M.items.filter(x=>f=='live'?x.tier!='archive':x.tier==f).slice().reverse();document.getElementById('st').textContent=M.items.length+' items';document.getElementById('mt').innerHTML='<tr><th>Tier</th><th>Text</th><th>Why</th></tr>'+L.slice(0,50).map(x=>'<tr id="r_'+x.id+'"><td><span class="t '+x.tier+'">'+x.tier+'</span></td><td>'+E_(x.text.slice(0,180))+'</td><td class=mu>'+E_(x.why)+'</td></tr>').join('')}
+function lg(){if(LIVE){renderLiveAudit();return}const s=document.getElementById('fs').value.toLowerCase();document.getElementById('log').innerHTML=M.log.filter(l=>!s||(l.a+l.m+l.r).toLowerCase().includes(s)).slice(0,60).map(l=>'<div><b>'+l.a+'</b> '+E_(l.m)+' <span class=mu>· '+E_(l.r)+'</span></div>').join('')}
+function cfui(){document.getElementById('cf').innerHTML='<div class="cfb"><b>Conflicts: '+CFR.length+'</b> <button class="p" onclick="M.merge(CFN,Object.fromEntries(CFK.map(k=>[k,\'a\'])));R()">Keep Ours &amp; Merge</button></div>'}
+function pnui(){const p=M.pend;document.getElementById('pn').innerHTML=p?'<div class="cfb"><b>Held: '+E_(p.text)+'</b> <button class="p" onclick="M.confirm();pnui();R()">Confirm</button> <button onclick="M.reject();pnui();R()">Reject</button></div>':'<span class=mu>No pending holds.</span>'}
+function R(){SEL=M.heads[M.branch];dag();rm();lg()}
+
+const PIL=[
+  ['Multi-session continuity','Commit DAG, structural sharing, boundary auto-commits, branch/restart, JSON export/import',[1,2,8]],
+  ['User-controlled memory','Inspect, edit with rationale, trim, expand, pin, decay, quarantine confirm, token-budget slider',[3,2,4]],
+  ['Conflict detection','3-way LCA facet conflict picker + deterministic/DeBERTa-v3 NLI contradiction hold',[2,5]],
+  ['Cost optimization','1,000+ turn multi-seed eval vs 3 baselines, net token reduction incl. overhead, P50/P99 latency',[1,4]],
+  ['Privacy and security','RBAC (admin/editor/viewer/agent), Regex+NER PII, AES-256-GCM crypto-shredding, purge verification',[7,3]],
+  ['Audit trail','Append-only SQLite-triggered audit log with rationale, source link & before/after hashes',[6,2,8]]
+];
+function pm(){document.getElementById('pm').innerHTML='<table><tr><th>Pillar</th><th>Backend &amp; UI Implementation</th><th>Module</th></tr>'+PIL.map(p=>'<tr><td><b>'+p[0]+'</b></td><td>'+p[1]+'</td><td>'+p[2].map(n=>'<button onclick="go('+n+')">'+'\u2460\u2461\u2462\u2463\u2464\u2465\u2466\u2467'[n-1]+'</button>').join(' ')+'</td></tr>').join('')+'</table>'}
+function tab(n){['t1','t2'].forEach((id,i)=>document.getElementById(id).hidden=i+1!=n);['tb1','tb2'].forEach((id,i)=>document.getElementById(id).setAttribute('aria-selected',i+1==n))}
+function go(n){tab(1);const e=document.querySelectorAll('#t1 h2')[n-1];e.tabIndex=-1;e.scrollIntoView({block:'start'});e.focus()}
+
+function initOffline(){
+  M = build();
+  SEL = M.heads.main;
+  pm();
+  document.getElementById('pq').innerHTML = PR.map((p,i)=>'<button onclick="runQ('+i+')">'+p.q+'</button>').join('');
+  R(); evOffline(); runQ(2);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  pm();
+  document.getElementById('pq').innerHTML = PR.map((p,i)=>'<button onclick="runQ('+i+')">'+p.q+'</button>').join('');
+  if (window.location.protocol.startsWith('http')) {
+    connectLive();
+  } else {
+    setModeUI(false, 'Opened locally via file:// — running Offline Browser Simulation.');
+    initOffline();
+  }
+});
+</script></body></html>
