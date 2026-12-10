@@ -1,0 +1,12 @@
+# Local development only. Keep this value identical to frontend/.env
+CONTEXTFORGE_BOOTSTRAP_ADMIN_TOKEN=dev-local-change-me
+CONTEXTFORGE_DATABASE_URL=sqlite+aiosqlite:///./contextforge.db
+CONTEXTFORGE_ENABLE_DEMO_BOOTSTRAP=true
+CONTEXTFORGE_VECTOR_STORE_BACKEND=memory
+
+# Frontend origin(s) allowed to call this API from a browser (comma-separated or JSON array).
+# Required when the frontend runs on a different URL than the backend. Include BOTH
+# http://localhost:5173 and http://127.0.0.1:5173 for local work, plus your deployed site, e.g.:
+# CONTEXTFORGE_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,https://your-frontend.example.com
+# Optional regex for preview deployments:
+# CONTEXTFORGE_CORS_ORIGIN_REGEX=https://.*\.vercel\.app
